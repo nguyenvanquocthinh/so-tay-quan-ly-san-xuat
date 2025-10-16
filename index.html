@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sổ tay quản lý sản xuất loa</title>
+    <style>
+      body {
+        font-family: "Segoe UI", Arial, sans-serif;
+        background: #f5f7fa;
+        margin: 0;
+        padding: 15px;
+        color: #333;
+      }
+
+      h1 {
+        text-align: center;
+        color: #1f3c88;
+        font-size: 1.5em;
+        margin-bottom: 20px;
+      }
+
+      .topic {
+        background: #fff;
+        border: 1px solid #ccc;
+        border-radius: 10px;
+        padding: 12px;
+        margin-bottom: 18px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+      }
+
+      .topic h2 {
+        color: #2b4f81;
+        font-size: 1.1em;
+        border-left: 4px solid #2b4f81;
+        padding-left: 10px;
+        margin-top: 0;
+        margin-bottom: 10px;
+        word-wrap: break-word;
+      }
+
+      .qa {
+        background: #eef3ff;
+        border-radius: 6px;
+        padding: 10px;
+        margin-bottom: 10px;
+        cursor: grab;
+        word-wrap: break-word;
+      }
+
+      .question {
+        font-weight: bold;
+        margin-bottom: 5px;
+      }
+
+      .buttons {
+        margin-top: 8px;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+
+      button {
+        background: #2b4f81;
+        color: white;
+        border: none;
+        padding: 8px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.9em;
+        flex: 1;
+      }
+
+      button:hover {
+        opacity: 0.85;
+      }
+
+      .add-btn {
+        background: #1f7a1f;
+        width: 100%;
+        margin: 15px 0;
+      }
+
+      .delete-btn {
+        background: #b52b2b;
+      }
+      .edit-btn {
+        background: #e6a500;
+      }
+
+      @media (min-width: 600px) {
+        body {
+          padding: 30px;
+        }
+        h1 {
+          font-size: 2em;
+        }
+        .topic h2 {
+          font-size: 1.3em;
+        }
+        button {
+          font-size: 1em;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>SỔ TAY QUẢN LÝ SẢN XUẤT LOA PBL PB120</h1>
+    <div id="topics-container"></div>
+    <button class="add-btn" onclick="addTopic()">+ Thêm chủ đề mới</button>
+
+    <script>
+      let topics = JSON.parse(localStorage.getItem("topics") || "[]");
+
+      function saveData() {
+        localStorage.setItem("topics", JSON.stringify(topics));
+      }
+
+      function render() {
+        const container = document.getElementById("topics-container");
+        container.innerHTML = "";
+        topics.forEach((topic, topicIndex) => {
+          const div = document.createElement("div");
+          div.className = "topic";
+          div.innerHTML = `
+          <h2 contenteditable="true" onblur="updateTopicTitle(${topicIndex}, this.innerText)">
+            ${topic.title}
+          </h2>
+          <div class="qa-container" id="qa-${topicIndex}"></div>
+          <div class="buttons">
+            <button onclick="addQA(${topicIndex})">+ Thêm câu hỏi</button>
+            <button class="delete-btn" onclick="deleteTopic(${topicIndex})">🗑️ Xóa chủ đề</button>
+          </div>
+        `;
+          container.appendChild(div);
+          const qaContainer = document.getElementById(`qa-${topicIndex}`);
+
+          topic.qas.forEach((qa, qaIndex) => {
+            const qaDiv = document.createElement("div");
+            qaDiv.className = "qa";
+            qaDiv.draggable = true;
+            qaDiv.ondragstart = (e) => dragStart(e, topicIndex, qaIndex);
+            qaDiv.ondragover = (e) => e.preventDefault();
+            qaDiv.ondrop = (e) => drop(e, topicIndex, qaIndex);
+
+            qaDiv.innerHTML = `
+            <div class="question" contenteditable="true"
+              onblur="editQA(${topicIndex}, ${qaIndex}, 'q', this.innerText)">
+              ${qa.q}
+            </div>
+            <div class="answer" contenteditable="true"
+              onblur="editQA(${topicIndex}, ${qaIndex}, 'a', this.innerText)">
+              ${qa.a}
+            </div>
+            <div class="buttons">
+              <button class="delete-btn" onclick="deleteQA(${topicIndex}, ${qaIndex})">Xóa</button>
+            </div>
+          `;
+            qaContainer.appendChild(qaDiv);
+          });
+        });
+      }
+
+      function addTopic() {
+        const title = prompt("Nhập tên chủ đề:");
+        if (!title) return;
+        topics.push({ title, qas: [] });
+        saveData();
+        render();
+      }
+
+      function deleteTopic(index) {
+        if (confirm("Xóa chủ đề này?")) {
+          topics.splice(index, 1);
+          saveData();
+          render();
+        }
+      }
+
+      function addQA(topicIndex) {
+        const q = prompt("Nhập câu hỏi:");
+        const a = prompt("Nhập câu trả lời:");
+        if (!q) return;
+        topics[topicIndex].qas.push({ q, a });
+        saveData();
+        render();
+      }
+
+      function deleteQA(topicIndex, qaIndex) {
+        topics[topicIndex].qas.splice(qaIndex, 1);
+        saveData();
+        render();
+      }
+
+      function editQA(topicIndex, qaIndex, field, value) {
+        topics[topicIndex].qas[qaIndex][field] = value;
+        saveData();
+      }
+
+      function updateTopicTitle(topicIndex, title) {
+        topics[topicIndex].title = title;
+        saveData();
+      }
+
+      let dragInfo = null;
+      function dragStart(e, topicIndex, qaIndex) {
+        dragInfo = { topicIndex, qaIndex };
+      }
+      function drop(e, topicIndex, targetIndex) {
+        const { topicIndex: srcTopic, qaIndex: srcIndex } = dragInfo;
+        const draggedItem = topics[srcTopic].qas.splice(srcIndex, 1)[0];
+        topics[topicIndex].qas.splice(targetIndex, 0, draggedItem);
+        saveData();
+        render();
+      }
+
+      render();
+    </script>
+  </body>
+</html>
